@@ -1,266 +1,103 @@
 "use strict";
 
 /*
-Modul für das Management der indexedDB
+API-Client (Alias für api.js) – wird von den Klassen importiert.
 */
 
-let dbVersion = 7;
+import api from "./api.js";
 
-const dbNames = {
-    persons: {
-        name: 'protanet_persons',
-    },
-    groups: {
-        name: 'protanet_groups',
-    },
-    places: {
-        name: 'protanet_places',
-    },
-    events: {
-        name: 'protanet_events',
-    },
-    objects: {
-        name: 'protanet_objects',
-    },
-    images: {
-        name: 'protanet_images',
-    },
-    works: {
-        name: 'protanet_works',
-    },
-    volumes: {
-        name: 'protanet_volumes',
-    },
-    chapters: {
-        name: 'protanet_chapters',
-    },
-    segments: {
-        name: 'protanet_segments',
-    },
-    notes: {
-        name: 'protanet_notes',
-    },
-}
-
+// db.js wird jetzt durch api.js ersetzt.
+// Die Methodennamen bleiben kompatibel, wo möglich.
 const db = {
+    // Generische Methoden (werden von Klassen mit spezifischen API-Calls ersetzt)
     init() {
-        // Erstellt/öffnet die indexedDB 'protanet' und legt die ObjectStores aus dbNames an.
-        // Gibt ein Promise zurück, das nach Abschluss der Initialisierung aufgelöst wird.
-        return new Promise((resolve, reject) => {
-
-            const request = indexedDB.open('protanet', dbVersion);
-
-            request.onupgradeneeded = (event) => {
-                const database = event.target.result;
-                // Fehlende Stores anlegen. keyPath 'id' mit autoIncrement
-                Object.values(dbNames)
-                    .map(dbName => dbName.name)
-                    .forEach(name => {
-                        if (!database.objectStoreNames.contains(name)) {
-                            database.createObjectStore(name, {keyPath: 'id', autoIncrement: true});
-                        }
-                    });
-            };
-
-            request.onsuccess = (event) => {
-                const database = event.target.result;
-                // Optional: Listener, um Blockierungen zu minimieren
-                database.onversionchange = () => {
-                    // Schließt alte Verbindungen bei Versionswechsel
-                    database.close();
-                };
-                resolve(database);
-            };
-
-            request.onerror = (event) => {
-                reject(event.target.error || new Error('indexedDB open error'));
-            };
-
-            request.onblocked = () => {
-                // Falls ein anderer Tab die alte Version offen hält
-                // Wir lehnen hier nicht ab, weil onsuccess ggf. später noch kommt.
-            };
-
-        }).then(dbInstance => {
-            // then()-Kette erlaubt weiteres Chaining im Aufrufer
-            return dbInstance;
-        });
+        return Promise.resolve();
     },
-    storeData({
-                  dbName = null,
-                  payload = {}
-              }) {
-        if (!dbName) {
-            return Promise.reject(new Error('dbName is required'));
+
+    storeData({ dbName, payload }) {
+        // Mapping von dbName auf API-Aufrufe
+        const id = payload.id || payload.workID;
+        switch (dbName) {
+            case 'works':
+                return payload.id ? api.updateWork(payload) : api.createWork(payload);
+            case 'volumes':
+                return api.updateVolume({ workId: payload.workID, id: payload.id, ...payload });
+            case 'chapters':
+                return api.updateChapter({ workId: payload.workID || window.__currentWorkId, volumeId: payload.volumeID, id: payload.id, ...payload });
+            case 'segments':
+                return api.updateSegment({ workId: window.__currentWorkId, volumeId: window.__currentVolumeId, chapterId: payload.chapterID, id: payload.id, ...payload });
+            case 'persons':
+                return payload.id ? api.updateEntity({ workId: window.__currentWorkId, type: 'persons', id: payload.id, ...payload }) : api.createEntity({ workId: window.__currentWorkId, type: 'persons', ...payload });
+            case 'places':
+                return payload.id ? api.updateEntity({ workId: window.__currentWorkId, type: 'places', id: payload.id, ...payload }) : api.createEntity({ workId: window.__currentWorkId, type: 'places', ...payload });
+            case 'things':
+                return payload.id ? api.updateEntity({ workId: window.__currentWorkId, type: 'things', id: payload.id, ...payload }) : api.createEntity({ workId: window.__currentWorkId, type: 'things', ...payload });
+            case 'events':
+                return payload.id ? api.updateEntity({ workId: window.__currentWorkId, type: 'events', id: payload.id, ...payload }) : api.createEntity({ workId: window.__currentWorkId, type: 'events', ...payload });
+            default:
+                return Promise.reject(new Error(`Unknown dbName: ${dbName}`));
         }
-        if (payload === null || typeof payload !== 'object') {
-            return Promise.reject(new Error('payload must be an object'));
-        }
-
-        dbName = dbNames[dbName].name;
-
-        return this.init().then((database) => {
-            return new Promise((resolve, reject) => {
-                if (!database.objectStoreNames.contains(dbName)) {
-                    reject(new Error(`ObjectStore '${dbName}' does not exist`));
-                    return;
-                }
-
-                const tx = database.transaction(dbName, 'readwrite');
-                const store = tx.objectStore(dbName);
-
-                const hasId = Object.prototype.hasOwnProperty.call(payload, 'id') && payload.id !== undefined && payload.id !== null;
-                const data = {...payload};
-
-                const request = hasId ? store.put(data) : store.add(data);
-
-                request.onsuccess = (event) => {
-                    const id = event.target.result;
-                    if (!hasId) {
-                        data.id = id;
-                    }
-                    resolve(data);
-                };
-
-                request.onerror = (event) => {
-                    reject(event.target.error || new Error('Failed to store data'));
-                };
-            });
-        }).then(
-            record => record
-        );
     },
-    loadData({
-                 dbName = null,
-                 id = null
-             }) {
-        if (!dbName) {
-            return Promise.reject(new Error('dbName is required'));
+
+    loadData({ dbName, id }) {
+        switch (dbName) {
+            case 'works':
+                return api.loadWork({ id });
+            case 'volumes':
+                return api.loadVolume({ workId: window.__currentWorkId, id });
+            case 'chapters':
+                return api.loadChapter({ workId: window.__currentWorkId, volumeId: window.__currentVolumeId, id });
+            case 'segments':
+                return api.loadSegment({ workId: window.__currentWorkId, volumeId: window.__currentVolumeId, chapterId: window.__currentChapterId, id });
+            default:
+                return api.loadEntity({ workId: window.__currentWorkId, type: dbName, id });
         }
-        if (id === null || id === undefined) {
-            return Promise.reject(new Error('id is required'));
-        }
-        if (typeof id === 'object') {
-            return Promise.reject(new Error('id must be a string'));
-        }
-
-        dbName = dbNames[dbName].name;
-
-        return this.init().then((database) => {
-            return new Promise((resolve, reject) => {
-                if (!database.objectStoreNames.contains(dbName)) {
-                    reject(new Error(`ObjectStore '${dbName}' does not exist`));
-                    return;
-                }
-
-                const tx = database.transaction(dbName, 'readonly');
-                const store = tx.objectStore(dbName);
-                // console.log(dbName);
-                // console.log(id);
-
-                const request = store.get(id);
-
-                request.onsuccess = (event) => {
-                    resolve(event.target.result || null);
-                };
-                request.onerror = (event) => {
-                    reject(event.target.error || new Error('Failed to load data'));
-                };
-            });
-        }).then(record => record);
     },
-    deleteData({
-                   dbName = null,
-                   id = null
-               }) {
-        // console.log('delete from DB', dbName, id);
 
-        if (!dbName) {
-            return Promise.reject(new Error('dbName is required'));
+    deleteData({ dbName, id }) {
+        switch (dbName) {
+            case 'works':
+                return api.deleteWork({ id });
+            case 'volumes':
+                return api.deleteVolume({ workId: window.__currentWorkId, id });
+            case 'chapters':
+                return api.deleteChapter({ workId: window.__currentWorkId, volumeId: window.__currentVolumeId, id });
+            case 'segments':
+                return api.deleteSegment({ workId: window.__currentWorkId, volumeId: window.__currentVolumeId, chapterId: window.__currentChapterId, id });
+            default:
+                return api.deleteEntity({ workId: window.__currentWorkId, type: dbName, id });
         }
-        if (id === null || id === undefined) {
-            return Promise.reject(new Error('id is required'));
-        }
-
-        dbName = dbNames[dbName].name;
-        // console.log('dbName', dbName);
-
-        return this.init().then((database) => {
-            // console.log('db connection established');
-
-            return new Promise((resolve, reject) => {
-                if (!database.objectStoreNames.contains(dbName)) {
-                    reject(new Error(`ObjectStore '${dbName}' does not exist`));
-                    return;
-                }
-                // console.log('db contains ObjectStore - Success');
-
-                const tx = database.transaction(dbName, 'readwrite');
-                const store = tx.objectStore(dbName);
-
-                const request = store.delete(id);
-
-                request.onsuccess = () => {
-                    // console.log('Success removing ', id);
-
-                    resolve(true);
-                };
-                request.onerror = (event) => {
-                    console.log('error removing ', id, event.target.error);
-
-                    reject(event.target.error || new Error('Failed to delete data'));
-                };
-            });
-        }).then(result => result);
     },
-    listAllData({
-                    dbName = null,
-                    fields = null,  // fields kann ein Array sein, das angibt, dass aus den Datensätzen nur die Felder zurückgegeben werden sollen 
-                }) {
-        if (!dbName) {
-            return Promise.reject(new Error('dbName is required'));
-        }
+
+    listAllData({ dbName, fields = null }) {
         const project = (record) => {
-            if (!Array.isArray(fields) || fields.length === 0) {
-                return record;
-            }
-            const out = {
-                id: record.id
-            };
-            fields.forEach((key) => {
-                if (Object.prototype.hasOwnProperty.call(record, key)) {
-                    out[key] = record[key];
-                }
+            if (!Array.isArray(fields) || fields.length === 0) return record;
+            const out = { id: record.id };
+            fields.forEach(key => {
+                if (Object.prototype.hasOwnProperty.call(record, key)) out[key] = record[key];
             });
             return out;
         };
 
-        dbName = dbNames[dbName].name;
-
-        return this.init().then((database) => {
-            return new Promise((resolve, reject) => {
-                if (!database.objectStoreNames.contains(dbName)) {
-                    reject(new Error(`ObjectStore '${dbName}' does not exist`));
-                    return;
-                }
-                const tx = database.transaction(dbName, 'readonly');
-                const store = tx.objectStore(dbName);
-
-                const request = store.getAll();
-
-                request.onsuccess = (event) => {
-                    const all = event.target.result || [];
-                    const projected = all.map(project);
-                    resolve(projected);
-                };
-                request.onerror = (event) => {
-                    reject(event.target.error || new Error('Failed to list data'));
-                };
-            });
-        }).then((list) => list);
+        let promise;
+        switch (dbName) {
+            case 'works':
+                promise = api.listWorks();
+                break;
+            case 'volumes':
+                promise = api.listVolumes({ workId: window.__currentWorkId });
+                break;
+            case 'chapters':
+                promise = api.listChapters({ workId: window.__currentWorkId, volumeId: window.__currentVolumeId });
+                break;
+            case 'segments':
+                promise = api.listSegments({ workId: window.__currentWorkId, volumeId: window.__currentVolumeId, chapterId: window.__currentChapterId });
+                break;
+            default:
+                promise = api.listEntities({ workId: window.__currentWorkId, type: dbName });
+        }
+        return promise.then(list => list.map(project));
     }
-
-
-}
+};
 
 export default db;

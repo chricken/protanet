@@ -1,11 +1,12 @@
 "use strict"
 
 import helpers from "../helpers.js";
-import db from "../db.js";
+import api from "../api.js";
 import data from "../data.js";
 import Segment from "./Segment.js";
 
 class Chapter {
+
     constructor({
                     id = null,
                     title = null,
@@ -16,7 +17,9 @@ class Chapter {
                     crDate = null,
                     chDate = null,
                     volumeID = null,
-                    segments = []
+                    workID = null,
+                    segments = [],
+                    segmentsData = []
                 }) {
         Object.assign(this, {id, title, description, image, summary, roles, chDate, crDate, volumeID, segments});
 
@@ -25,26 +28,23 @@ class Chapter {
 
         if (!id) this.id = helpers.createID();
 
-        if (this.segments.length == 0) {
-            const mySegment = new Segment(
-                {chapterID: this.id}
-            )
-            this.segments.push(mySegment.id)
-            data.segments.push(mySegment);
-        } else {
-            // Wenn Segments vorhanden sind, lade diese aus der Datenbank und hänge sie in data ein
-            this.segments.forEach(segmentID => {
-                db.loadData({
-                    dbName: 'segments',
-                    id: segmentID,
-                }).then(segment => {
-                    data.segments.push(new Segment(segment));
-                }).then(
-                    () => console.log(data)
-                ).catch(
-                    console.warn
-                )
-            })
+        window.__currentChapterId = this.id;
+        this.workID = workID || window.__currentWorkId;
+
+        if (this.segments.length === 0 && segmentsData.length === 0) {
+            api.createSegment({
+                workId: this.workID,
+                volumeId: volumeID,
+                chapterId: this.id,
+                title: 'Abschnitt 1'
+            }).then(mySegment => {
+                this.segments.push(mySegment.id);
+                data.segments.push(new Segment({...mySegment, chapterID: this.id}));
+            });
+        } else if (segmentsData.length > 0) {
+            segmentsData.forEach(seg => {
+                data.segments.push(new Segment({...seg, chapterID: this.id}));
+            });
         }
     }
 
@@ -62,53 +62,36 @@ class Chapter {
 
     save() {
         this.chDate = Date.now();
-        this.segments.forEach(segment => {
-            segment = data.segments.find(s => s.id == segment);
-            segment.save()
+        this.segments.forEach(segmentId => {
+            const seg = data.segments.find(s => s.id === segmentId);
+            if (seg) seg.save();
         });
-        return db.storeData({
-            dbName: 'chapters',
-            payload: this
-        })
+        return api.updateChapter({
+            workId: this.workID,
+            volumeId: this.volumeID,
+            id: this.id,
+            title: this.title,
+            description: this.description,
+            image: this.image,
+            summary: this.summary,
+            roles: this.roles,
+            segments: this.segments
+        });
     }
 
     delete() {
-
-        console.log('Delete chapter', this.id, this.title);
-
-        console.log(this.segments);
-        return Promise.all(
-            // Zuerst Segments löschen
-
-            this.segments.map(segment => {
-                segment = data.segments.find(s => s.id === segment);
-                console.log('segment', segment);
-
-                return segment.delete()
-            })
-        ).then(
-            () => {
-                console.log(data.chapters);
-                data.chapters = data.chapters.filter(c => c.id !== this.id);
-                console.log(data.chapters);
-
-                const volume = data.volumes.find(v => v.id === this.volumeID);
+        return api.deleteChapter({
+            workId: this.workID,
+            volumeId: this.volumeID,
+            id: this.id
+        }).then(() => {
+            data.chapters = data.chapters.filter(c => c.id !== this.id);
+            const volume = data.volumes.find(v => v.id === this.volumeID);
+            if (volume) {
                 volume.chapters = volume.chapters.filter(c => c !== this.id);
-
-                return volume.save();
             }
-        ).then(
-            () => {
-                return db.deleteData({
-                    dbName: 'chapters',
-                    id: this.id
-                })
-
-            }
-        )
-
+        });
     }
-
 
 }
 

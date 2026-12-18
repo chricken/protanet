@@ -2,7 +2,7 @@
 
 import dom from '../../dom.js';
 import elements from '../../elements.js';
-import db from "../../db.js";
+import api from '../../api.js';
 import data from '../../data.js';
 
 // Components
@@ -17,39 +17,27 @@ import ViewEditWork from '../EditWork/EditWork.js';
 // Classes
 import Work from "../../classes/Work.js";
 
-const loadWorks = () => {
-    return db.listAllData({
-        dbName: 'works',
-    })
-}
-
 const ManageWorks = () => {
 
-    // elements.workspaceUI.innerHTML = '';
     elements.workbench.innerHTML = '';
-
-    const work = {}
 
     dom.create({
         tagName: 'h1',
         parent: elements.workbench,
         content: 'Manage Works'
-    })
+    });
 
     const parentWorksList = dom.create({
         tagName: 'div',
         parent: elements.workbench,
-    })
+    });
 
-    loadWorks().then(works => {
-
-        // Hier darf die Klasse nicht verwendet werden, da sonst bei jeder Work das data-Objekt neu beschrieben würde
-        // works = works.map(work => new Work(work));
+    api.listWorks().then(works => {
 
         const parentLoadWorks = dom.create({
             parent: parentWorksList,
             cssClassName: 'parentLoadWorks',
-        })
+        });
 
         selectList({
             legend: 'Load Work',
@@ -57,13 +45,11 @@ const ManageWorks = () => {
             cssClassName: 'SelectList',
             capsuled: true,
             options: works.map(work => ({
-                // value, text, isSelectable, isComment
                 value: work.id,
                 text: work.title,
             })),
             callback(selected) {
-                let selectedWork = works.find(work => work.id === selected.value)
-                // console.log(selectedWork);
+                let selectedWork = works.find(work => work.id === selected.value);
 
                 if (selected) {
                     parentInfoWork.innerHTML = '';
@@ -72,38 +58,37 @@ const ManageWorks = () => {
                         parent: parentInfoWork,
                         tagName: 'h3',
                         content: selectedWork.title
-                    })
+                    });
 
                     CompInfoBox({
                         legend: 'Created',
                         text: new Date(selectedWork.crDate).toLocaleDateString(),
                         parent: parentInfoWork
-                    })
+                    });
 
                     CompInfoBox({
                         parent: parentInfoWork,
                         legend: 'Volumes',
-                        text: selectedWork.volumes.length.toString()
-                    })
+                        text: (selectedWork.volumes || 0).toString()
+                    });
 
-                    // Zusammenfassung
                     if (selectedWork.summary) {
                         CompInfoBox({
                             parent: parentInfoWork,
                             legend: 'Summary',
                             text: selectedWork.summary
-                        })
+                        });
                     }
 
                     CompButton({
                         legend: 'Load',
                         parent: parentInfoWork,
                         callback() {
-                            // Werk mit der Klasse anlegen,
-                            // dadurch werden die Daten automatisch ins data-Objekt geschrieben
-                            new Work(selectedWork).then(
+                            api.loadWork({ id: selectedWork.id }).then(fullWork => {
+                                window.__currentWorkId = fullWork.id;
+                                return new Work(fullWork);
+                            }).then(
                                 () => {
-                                    // Die Klasse Work schreibt die Daten schon in das data-Objekt
                                     ViewTabs();
                                     CompWorkTitle();
                                     ViewEditWork();
@@ -112,25 +97,20 @@ const ManageWorks = () => {
                                 () => localStorage.setItem('loadedWorkID', selectedWork.id)
                             ).catch(
                                 console.warn
-                            )
-
+                            );
                         }
-                    })
-
-
+                    });
                 }
             }
-        })
+        });
 
         const parentInfoWork = dom.create({
             parent: parentLoadWorks,
             cssClassName: 'parentInfoWork',
-        })
-    })
-
+        });
+    });
 
     CompCreateNewWork();
-
 
     dom.create({
         tagName: 'link',
@@ -139,8 +119,7 @@ const ManageWorks = () => {
             rel: 'stylesheet',
             href: 'assets/js/views/ManageWorks/ManageWorks.css'
         }
-    })
-
+    });
 }
 
-export default ManageWorks
+export default ManageWorks;

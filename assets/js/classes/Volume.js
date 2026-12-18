@@ -1,11 +1,12 @@
 "use strict"
 
 import helpers from "../helpers.js";
-import db from "../db.js";
+import api from "../api.js";
 import data from "../data.js";
 import Chapter from "./Chapter.js";
 
 class Volume {
+
     constructor({
                     id = null,
                     title = null,
@@ -16,7 +17,8 @@ class Volume {
                     crDate = null,
                     chDate = null,
                     workID = null,
-                    chapters = []
+                    chapters = [],
+                    chaptersData = []
                 }) {
         Object.assign(this, {id, title, description, image, summary, roles, chDate, crDate, workID, chapters});
 
@@ -25,24 +27,22 @@ class Volume {
 
         if (!id) this.id = helpers.createID();
 
-        if (this.chapters.length == 0) {
-            const myChapter = new Chapter({
-                volumeID: this.id
+        window.__currentVolumeId = this.id;
+
+        if (this.chapters.length === 0 && chaptersData.length === 0) {
+            // Neuer Band: erstes Kapitel anlegen
+            api.createChapter({
+                workId: workID,
+                volumeId: this.id,
+                title: 'Kapitel 1'
+            }).then(myChapter => {
+                this.chapters.push(myChapter.id);
+                data.chapters.push(new Chapter({...myChapter, volumeID: this.id, workID}));
             });
-            this.chapters.push(myChapter.id);
-            data.chapters.push(myChapter);
-        } else {
-            // Wenn Chapters vorhanden sind, lade diese aus der Datenbank und hänge sie in data ein
-            this.chapters.forEach(chapterID => {
-                db.loadData({
-                    dbName: 'chapters',
-                    id: chapterID,
-                }).then(chapter => {
-                    data.chapters.push(new Chapter(chapter));
-                }).catch(
-                    console.warn
-                )
-            })
+        } else if (chaptersData.length > 0) {
+            chaptersData.forEach(ch => {
+                data.chapters.push(new Chapter({...ch, volumeID: this.id, workID}));
+            });
         }
     }
 
@@ -60,45 +60,30 @@ class Volume {
 
     save() {
         this.chDate = Date.now();
-        this.chapters.forEach(chapter => {
-            chapter = data.chapters.find(c => c.id == chapter);
-            chapter.save()
+        this.chapters.forEach(chapterId => {
+            const ch = data.chapters.find(c => c.id === chapterId);
+            if (ch) ch.save();
         });
-        return db.storeData({
-            dbName: 'volumes',
-            payload: this
-        })
+        return api.updateVolume({
+            workId: this.workID,
+            id: this.id,
+            title: this.title,
+            description: this.description,
+            image: this.image,
+            summary: this.summary,
+            roles: this.roles,
+            chapters: this.chapters
+        });
     }
 
     delete() {
-
-        console.log('Delete Volume', this.id, this.title);
-        // Zuerst Chapters löschen, weil die Chapters auch auf das Volume zugreifen wollen
-        return Promise.all(
-            this.chapters.map(
-                chapter => data.chapters.find(c => c.id === chapter).delete()
-            )
-        ).then(
-            () => {
-                // Dieses Volume aus den Data entfernen
-                data.volumes = data.volumes.filter(v => v.id !== this.id);
-
-                // Aus dem Eltern-Work diesen Volume entfernen
-                // Es gibt nur einen Work in Data, deswegen kann darauf direkt zugegriffen werden
+        return api.deleteVolume({ workId: this.workID, id: this.id }).then(() => {
+            data.volumes = data.volumes.filter(v => v.id !== this.id);
+            if (data.work) {
                 data.work.volumes = data.work.volumes.filter(v => v !== this.id);
-
-                // Erst wenn das Eltern-Element gesichert ist, weitermachen
-                return (data.work.save());
-
             }
-        ).then(
-            () => db.deleteData({
-                dbName: 'volumes',
-                id: this.id
-            })
-        )
+        });
     }
-
 
 }
 

@@ -1,0 +1,14 @@
+{
+  "name": "protanet",
+  "version": "0.1.0",
+  "description": "Ein Programm, das helfen soll, Geschichten zu schreiben",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

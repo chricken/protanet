@@ -7,8 +7,12 @@ import data from '../../data.js';
 import CompTab from '../../components/tab/tab.js';
 import Volume from "../../classes/Volume.js";
 import ViewEditVolume from "../EditVolume/EditVolume.js";
-import ViewEditGraph from "../EditGraph/EditGraph.js";
 import ViewVolume from "../Volume/Volume.js";
+import ViewWrite from "../Write/Write.js";
+import ViewNodes from "../Nodes/Nodes.js";
+
+// Aktiver Ansichts-Tab (write | nodes | volume)
+let activeView = 'volume';
 
 const tabs = () => {
     elements.tabs.innerHTML = '';
@@ -19,47 +23,48 @@ const tabs = () => {
             legend: `${index}: ${volume.title}`,
             editable: true,
             index,
-            callback({
-                         elLegend,
-                         index
-                     }) {
-                ViewVolume({
-                    volume,
-                    elLegend,
-                    index
-                })
+            callback({ elLegend, index }) {
+                activeView = 'volume';
+                ViewVolume({ volume, elLegend, index });
             },
-        })
-    })
+        });
+    });
 
-    // Nur ausführen, wenn eine Arbeit geladen ist
     if (data.work?.id) {
-
         CompTab({
             legend: '+ Add Volume',
             callback() {
-                // Wenn ich diesen Anklicke, gibt es ein neues Volume
-                const myVolume = new Volume({
-                    workID: data.work.id,
-                })
-
+                const myVolume = new Volume({ workID: data.work.id });
                 data.work.volumes.push(myVolume.id);
-
                 data.volumes.push(myVolume);
                 myVolume.save();
                 data.work.save();
                 tabs();
                 ViewEditVolume(myVolume);
             }
-        })
+        });
 
-        CompTab(({
-            legend: 'Graph',
-            active: true,
+        // === Schreibansicht ===
+        CompTab({
+            legend: '✎ Schreiben',
+            active: activeView === 'write',
             callback() {
-                ViewEditGraph();
+                activeView = 'write';
+                tabs();
+                ViewWrite({ volume: data.volumes[0] });
             }
-        }))
+        });
+
+        // === Nodeansicht ===
+        CompTab({
+            legend: '⬡ Nodes',
+            active: activeView === 'nodes',
+            callback() {
+                activeView = 'nodes';
+                tabs();
+                ViewNodes({ volume: data.volumes[0] });
+            }
+        });
     }
 
     dom.create({
@@ -69,7 +74,7 @@ const tabs = () => {
             rel: 'stylesheet',
             href: 'assets/js/views/Tabs/Tabs.css'
         }
-    })
-}
+    });
+};
 
-export default tabs
+export default tabs;

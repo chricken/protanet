@@ -1,18 +1,22 @@
 "use strict"
 
 import helpers from "../helpers.js";
-import db from "../db.js";
+import api from "../api.js";
 
 class Thing {
+
     constructor({
                     id = null,
                     name = null,
+                    altNames = [],
                     description = null,
                     roles = [],
+                    image = null,
+                    relationships = [],
                     crDate = null,
                     chDate = null,
                 }) {
-        Object.assign(this, {id, name, description, roles, chDate, crDate});
+        Object.assign(this, {id, name, altNames, description, roles, image, relationships, chDate, crDate});
 
         if (!crDate) this.crDate = Date.now();
         if (!chDate) this.chDate = Date.now();
@@ -20,33 +24,27 @@ class Thing {
         if (!id) this.id = helpers.createID();
     }
 
-    update() {
+    update() {}
+    render() {}
+    connect() {}
 
-    }
-
-    render() {
-
-    }
-
-    connect() {
-
-    }
     save() {
         this.chDate = Date.now();
-        return db.storeData({
-            dbName: 'things',
-            payload: this
-        })
+        return api.updateEntity({
+            workId: window.__currentWorkId,
+            type: 'things',
+            id: this.id,
+            ...this
+        });
     }
 
     delete() {
-        return db.deleteData({
-            dbName: 'things',
+        return api.deleteEntity({
+            workId: window.__currentWorkId,
+            type: 'things',
             id: this.id
-        })
+        });
     }
-
-
 }
 
 export default Thing;

@@ -1,0 +1,50 @@
+/* Schreibansicht Styles */
+.chapter-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.chapter-item {
+    padding: 8px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.chapter-item:hover {
+    background: var(--hover-bg, #eee);
+}
+
+.chapter-item.active {
+    background: var(--accent-bg, #d0e8ff);
+    border-color: var(--accent-color, #4a90d9);
+    font-weight: bold;
+}
+
+.segment-card {
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    background: var(--card-bg, #fafafa);
+}
+
+.segment-card h4 {
+    margin: 0 0 10px 0;
+}
+
+.segment-title .editable-text-content {
+    min-height: 24px;
+    font-weight: bold;
+}
+
+.segment-description .editable-text-content {
+    min-height: 24px;
+    font-style: italic;
+    color: var(--text-muted, #666);
+}
+
+.segment-text .editable-text-content {
+    min-height: 120px;
+}

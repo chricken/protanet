@@ -1,11 +1,10 @@
 "use strict"
 
-import data from "../data.js";
-import Role from "./Role.js";
-import db from "../db.js";
 import helpers from "../helpers.js";
+import api from "../api.js";
 
 class Person {
+
     constructor({
                     id = null,
                     prename = null,
@@ -14,32 +13,24 @@ class Person {
                     image = null,
                     placeBirth = null,
                     dateBirth = null,
-                    roles = [],   // Die Rolle kann sich ändern
+                    roles = [],
                     placeDeath = null,
                     dateDeath = null,
+                    description = null,
+                    characterArc = null,
+                    motivation = null,
+                    communicationStyle = null,
+                    appearance = null,
+                    relationships = [],
                     crDate = null,
                     chDate = null,
                 }) {
-        // Objekte werden erzeugt, indem sie
-        // - zunächst angelegt,
-        // - dann in die Datenbank geschrieben
-        // - dann die ID übertragen wird
-        Object.assign(
-            this,
-            {
-                id,
-                prename,
-                surname,
-                altNames,
-                image,
-                placeBirth,
-                dateBirth,
-                roles,
-                placeDeath,
-                dateDeath,
-                chDate,
-                crDate
-            });
+        Object.assign(this, {
+            id, prename, surname, altNames, image,
+            placeBirth, dateBirth, roles, placeDeath, dateDeath,
+            description, characterArc, motivation, communicationStyle, appearance,
+            relationships, chDate, crDate
+        });
 
         if (!crDate) this.crDate = Date.now();
         if (!chDate) this.chDate = Date.now();
@@ -50,33 +41,26 @@ class Person {
         }
     }
 
-    update() {
-        console.log('update')
-    }
-
-    render() {
-        console.log('render')
-
-    }
-
-    connect() {
-        console.log('render')
-
-    }
+    update() {}
+    render() {}
+    connect() {}
 
     save() {
         this.chDate = Date.now();
-        return db.storeData({
-            dbName: 'persons',
-            payload: this
-        })
+        return api.updateEntity({
+            workId: window.__currentWorkId,
+            type: 'persons',
+            id: this.id,
+            ...this
+        });
     }
 
     delete() {
-        return db.deleteData({
-            dbName: 'persons',
+        return api.deleteEntity({
+            workId: window.__currentWorkId,
+            type: 'persons',
             id: this.id
-        })
+        });
     }
 }
 
